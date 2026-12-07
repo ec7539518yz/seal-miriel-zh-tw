@@ -1,0 +1,23 @@
+name: SealMirielZH
+options:
+  bundleIdPrefix: tw.ec7539518yz
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  SealMirielZH:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: tw.ec7539518yz.sealmirielzh
+        PRODUCT_NAME: Seal Miriel 繁中
+        INFOPLIST_KEY_CFBundleDisplayName: Seal Miriel 繁中
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
