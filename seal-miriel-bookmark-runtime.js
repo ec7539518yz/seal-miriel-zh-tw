@@ -1426,41 +1426,77 @@ async function runLocalization() {
     let mutationBatchCount = 0;
     let mutationNodeCount = 0;
     let lastMutationReport = performance.now();
-    new MutationObserver((records) => {
-        mutationBatchCount += 1;
-        mutationNodeCount += records.reduce((total, record) => total + record.addedNodes.length + record.removedNodes.length, 0);
+    let queuedMutationRecords = [];
+    let mutationFlushScheduled = false;
+    const flushMutationBatch = () => {
+        mutationFlushScheduled = false;
+        const records = queuedMutationRecords;
+        queuedMutationRecords = [];
+        if (!records.length) return;
+
+        const addedRoots = new Set();
+        const changedNodes = new Set();
+        const styleTargets = new Set();
+        const tooltips = new Set();
+        let updateAnchor = false;
+
+        for (const record of records) {
+            if (record.type === 'childList') {
+                for (const node of record.addedNodes) {
+                    if (node.nodeType === Node.ELEMENT_NODE || node.nodeType === Node.TEXT_NODE) addedRoots.add(node);
+                }
+                if (record.removedNodes.length) {
+                    for (const node of record.removedNodes) {
+                        if (node.nodeType === Node.ELEMENT_NODE) {
+                            for (const key of edits.keys()) if (key === node || node.contains?.(key)) edits.delete(key);
+                            for (const overlay of overlays) if (overlay === node || node.contains?.(overlay)) overlays.delete(overlay);
+                        }
+                    }
+                }
+                if ([...record.addedNodes, ...record.removedNodes].some((node) =>
+                    node.matches?.('.mh-profile, .hud-profile') || node.querySelector?.('.mh-profile, .hud-profile'))) {
+                    updateAnchor = true;
+                }
+            } else if (record.type === 'attributes' && record.attributeName === 'style') {
+                styleTargets.add(record.target);
+            } else {
+                changedNodes.add(record.target);
+            }
+            const target = record.target;
+            const tooltip = (target.nodeType === Node.ELEMENT_NODE ? target : target.parentElement)
+                ?.closest('.oit-text, .ocv-oit');
+            if (tooltip) tooltips.add(tooltip);
+        }
+
+        if (updateAnchor) updatePanelAnchor();
         if (performance.now() - lastMutationReport >= 10000) {
             perfSend('dom-mutation-load', { batches: mutationBatchCount, nodes: mutationNodeCount });
             mutationBatchCount = 0;
             mutationNodeCount = 0;
             lastMutationReport = performance.now();
         }
-        if (records.some((record) => [...record.addedNodes, ...record.removedNodes].some((node) =>
-            node.matches?.('.mh-profile, .hud-profile') || node.querySelector?.('.mh-profile, .hud-profile')))) {
-            updatePanelAnchor();
-        }
-        if (records.some((record) => record.removedNodes.length)) {
-            for (const node of edits.keys()) if (!node.isConnected) edits.delete(node);
-            for (const overlay of overlays) if (!overlay.isConnected) overlays.delete(overlay);
-        }
         if (!settings.enabled && !settings.collecting) return;
-        const tooltips = new Set();
-        for (const { target } of records) {
-            const tooltip = (target.nodeType === Node.ELEMENT_NODE ? target : target.parentElement)
-                ?.closest('.oit-text, .ocv-oit');
-            if (tooltip) tooltips.add(tooltip);
-        }
+
         for (const tooltip of tooltips) translateTooltipDescriptions(tooltip);
-        for (const record of records) {
-            if (record.type === 'attributes' && record.attributeName === 'style') {
-                replaceAtlasBackground(record.target);
-                continue;
+        for (const target of styleTargets) replaceAtlasBackground(target);
+
+        const roots = [...addedRoots].filter((node) =>
+            ![...addedRoots].some((other) => other !== node && other.nodeType === Node.ELEMENT_NODE &&
+                other.contains?.(node)));
+        for (const node of roots) translateTree(node);
+        for (const node of changedNodes) {
+            if (![...addedRoots].some((root) => root === node || (root.nodeType === Node.ELEMENT_NODE && root.contains?.(node)))) {
+                translateNode(node);
             }
-            if (record.type === 'childList') {
-                for (const node of record.addedNodes) translateTree(node);
-            } else {
-                translateNode(record.target);
-            }
+        }
+    };
+    new MutationObserver((records) => {
+        mutationBatchCount += 1;
+        mutationNodeCount += records.reduce((total, record) => total + record.addedNodes.length + record.removedNodes.length, 0);
+        queuedMutationRecords.push(...records);
+        if (!mutationFlushScheduled) {
+            mutationFlushScheduled = true;
+            requestAnimationFrame(flushMutationBatch);
         }
     }).observe(document.body, {
         subtree: true,
