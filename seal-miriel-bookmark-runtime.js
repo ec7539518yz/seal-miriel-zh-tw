@@ -1480,14 +1480,17 @@ async function runLocalization() {
         for (const tooltip of tooltips) translateTooltipDescriptions(tooltip);
         for (const target of styleTargets) replaceAtlasBackground(target);
 
-        const roots = [...addedRoots].filter((node) =>
-            ![...addedRoots].some((other) => other !== node && other.nodeType === Node.ELEMENT_NODE &&
-                other.contains?.(node)));
+        const roots = [];
+        for (const node of addedRoots) {
+            let ancestor = node.parentNode;
+            while (ancestor && !addedRoots.has(ancestor)) ancestor = ancestor.parentNode;
+            if (!ancestor) roots.push(node);
+        }
         for (const node of roots) translateTree(node);
         for (const node of changedNodes) {
-            if (![...addedRoots].some((root) => root === node || (root.nodeType === Node.ELEMENT_NODE && root.contains?.(node)))) {
-                translateNode(node);
-            }
+            let ancestor = node;
+            while (ancestor && !addedRoots.has(ancestor)) ancestor = ancestor.parentNode;
+            if (!ancestor) translateNode(node);
         }
     };
     new MutationObserver((records) => {
