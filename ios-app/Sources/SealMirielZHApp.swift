@@ -63,6 +63,74 @@ struct GameWebView: UIViewRepresentable {
         })();
         """
 
+        let performanceProbe = """
+        (() => {
+          if (window.__sealPerfProbeInstalled) return;
+          window.__sealPerfProbeInstalled = true;
+          const started = performance.now();
+          const send = (event, detail = {}) => {
+            try {
+              window.webkit.messageHandlers.sealPerf.postMessage({
+                event, elapsedMs: Math.round(performance.now() - started),
+                url: location.pathname, ...detail
+              });
+            } catch (_) {}
+          };
+          window.__sealPerfSend = send;
+          send('document-start');
+          document.addEventListener('DOMContentLoaded', () => send('dom-content-loaded'), { once: true });
+          window.addEventListener('load', () => send('window-load'), { once: true });
+          window.addEventListener('pageshow', () => send('pageshow'), { once: true });
+          try {
+            new PerformanceObserver(list => {
+              for (const entry of list.getEntries()) {
+                if (entry.duration >= 100) {
+                  send('long-task', { durationMs: Math.round(entry.duration), startMs: Math.round(entry.startTime) });
+                }
+              }
+            }).observe({ type: 'longtask', buffered: true });
+          } catch (_) {}
+          try {
+            new PerformanceObserver(list => {
+              for (const entry of list.getEntries()) {
+                if (entry.entryType === 'largest-contentful-paint') {
+                  send('largest-contentful-paint', { startMs: Math.round(entry.startTime) });
+                }
+              }
+            }).observe({ type: 'largest-contentful-paint', buffered: true });
+          } catch (_) {}
+          const snapshot = label => {
+            const resources = performance.getEntriesByType('resource');
+            const slow = resources
+              .filter(x => x.duration >= 1000)
+              .sort((a, b) => b.duration - a.duration)
+              .slice(0, 12)
+              .map(x => ({
+                name: x.name.slice(0, 180),
+                durationMs: Math.round(x.duration),
+                transferBytes: x.transferSize || 0,
+                decodedBytes: x.decodedBodySize || 0
+              }));
+            const nav = performance.getEntriesByType('navigation')[0];
+            const paints = performance.getEntriesByType('paint');
+            send('snapshot', {
+              label, resourceCount: resources.length, slowResources: slow,
+              domInteractiveMs: nav ? Math.round(nav.domInteractive) : null,
+              domCompleteMs: nav ? Math.round(nav.domComplete) : null,
+              paints: paints.map(x => ({ name: x.name, startMs: Math.round(x.startTime) }))
+            });
+          };
+          [5, 15, 30, 60, 90, 120].forEach(seconds => {
+            setTimeout(() => snapshot(seconds + 's'), seconds * 1000);
+          });
+        })();
+        """
+        contentController.addUserScript(WKUserScript(
+            source: performanceProbe,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
+        ))
+
         contentController.addUserScript(WKUserScript(
             source: bootstrap,
             injectionTime: .atDocumentStart,
@@ -70,6 +138,7 @@ struct GameWebView: UIViewRepresentable {
         ))
 
         let configuration = WKWebViewConfiguration()
+        contentController.add(context.coordinator, name: "sealPerf")
         configuration.userContentController = contentController
         configuration.websiteDataStore = .default()
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = true
@@ -95,10 +164,15 @@ struct GameWebView: UIViewRepresentable {
 
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 
-    final class Coordinator: NSObject, WKNavigationDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         private weak var webView: WKWebView?
         private var coverView: UIImageView?
         private var recoveryAttempts = 0
+
+        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard message.name == "sealPerf" else { return }
+            print("[SealPerf] \(message.body)")
+        }
 
         func attach(to webView: WKWebView) {
             self.webView = webView
@@ -151,6 +225,7 @@ struct GameWebView: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             recoveryAttempts = 0
+            print("[SealPerf] navigation-did-finish")
             webView.evaluateJavaScript("""
               (() => {
                 const rows = performance.getEntriesByType('resource');
