@@ -112,7 +112,8 @@ struct GameWebView: UIViewRepresentable {
             imageView.backgroundColor = UIColor(red: 0.98, green: 0.94, blue: 0.83, alpha: 1)
 
             // The bundled artwork is optional; the app must still build if it is not present.
-            if let image = UIImage(named: "SplashCover") {
+            if let path = Bundle.main.path(forResource: "SplashCover", ofType: "jpg"),
+               let image = UIImage(contentsOfFile: path) {
                 imageView.image = image
             } else {
                 let title = UILabel()
