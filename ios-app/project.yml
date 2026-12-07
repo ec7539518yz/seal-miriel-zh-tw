@@ -13,7 +13,7 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: tw.ec7539518yz.sealmirielzh
-        PRODUCT_NAME: Seal Miriel 繁中
+        PRODUCT_NAME: SealMirielZH
         INFOPLIST_KEY_CFBundleDisplayName: Seal Miriel 繁中
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
