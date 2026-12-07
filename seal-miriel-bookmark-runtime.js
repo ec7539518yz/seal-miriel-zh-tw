@@ -1,6 +1,11 @@
 const hostedNpcArchiveUrl = 'https://cdn.jsdelivr.net/gh/ec7539518yz/seal-miriel-zh-tw@b21250da5f5efc615e9bb9d4a53f4cc33dea7c62/seal-miriel-npc-archive.txt';
 async function runLocalization() {
     'use strict';
+    const perfStartedAt = performance.now();
+    const perfSend = (event, detail = {}) => {
+        try { window.__sealPerfSend?.(event, detail); } catch {}
+    };
+    perfSend('runtime-start');
 
     if (location.origin !== 'https://seal-miriel.my.id' ||
         !['/login', '/play'].includes(location.pathname.replace(/\/$/, '')) ||
@@ -693,12 +698,16 @@ async function runLocalization() {
     const escapePattern = (source) => source.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     async function loadNpcDialogueArchive() {
         if (!gamePage) return;
+        const archiveStartedAt = performance.now();
+        perfSend('npc-archive-start');
         try {
             let parts;
             if (hostedNpcArchiveUrl) {
                 const response = await fetch(hostedNpcArchiveUrl, { cache: 'force-cache' });
                 if (!response.ok) throw new Error('NPC 詞庫下載失敗：HTTP ' + response.status);
-                parts = [await response.text()];
+                const archiveText = await response.text();
+                perfSend('npc-archive-downloaded', { bytes: new Blob([archiveText]).size, fetchElapsedMs: Math.round(performance.now() - archiveStartedAt) });
+                parts = [archiveText];
             } else {
                 parts = JSON.parse(localStorage.getItem('seal-miriel-npc-zh-TW') ?? '[]');
             }
@@ -726,7 +735,13 @@ async function runLocalization() {
             }
             // Prefer the more specific dialogue when a shorter template also matches the name.
             npcDialogueTemplates.sort(([left], [right]) => right.source.length - left.source.length);
+            perfSend('npc-archive-ready', {
+                elapsedMs: Math.round(performance.now() - archiveStartedAt),
+                dialogueCount: npcDialogue.size,
+                templateCount: npcDialogueTemplates.length
+            });
         } catch (error) {
+            perfSend('npc-archive-error', { elapsedMs: Math.round(performance.now() - archiveStartedAt), message: String(error).slice(0, 180) });
             console.warn('Seal Miriel NPC 對話詞庫載入失敗', error);
         }
     }
@@ -1408,7 +1423,18 @@ async function runLocalization() {
         }
         mountLocalizationPanel();
     }
+    let mutationBatchCount = 0;
+    let mutationNodeCount = 0;
+    let lastMutationReport = performance.now();
     new MutationObserver((records) => {
+        mutationBatchCount += 1;
+        mutationNodeCount += records.reduce((total, record) => total + record.addedNodes.length + record.removedNodes.length, 0);
+        if (performance.now() - lastMutationReport >= 10000) {
+            perfSend('dom-mutation-load', { batches: mutationBatchCount, nodes: mutationNodeCount });
+            mutationBatchCount = 0;
+            mutationNodeCount = 0;
+            lastMutationReport = performance.now();
+        }
         if (records.some((record) => [...record.addedNodes, ...record.removedNodes].some((node) =>
             node.matches?.('.mh-profile, .hud-profile') || node.querySelector?.('.mh-profile, .hud-profile')))) {
             updatePanelAnchor();
@@ -1450,6 +1476,7 @@ async function runLocalization() {
         else setTimeout(callback, 5000);
     };
     scheduleNpcArchive(() => {
+        perfSend('npc-archive-scheduled', { runtimeElapsedMs: Math.round(performance.now() - perfStartedAt) });
         loadNpcDialogueArchive().then(() => {
             if (!settings.enabled) return;
             document.querySelectorAll('.ont-opt, .ont-text, .mnd-text, .mnd-option-label')
