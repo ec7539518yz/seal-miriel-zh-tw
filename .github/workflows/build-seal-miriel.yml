@@ -30,14 +30,24 @@ jobs:
           from PIL import Image
           import json
           source = Image.open("/tmp/AppIcon-source.jpg").convert("RGB")
+          # Detect the actual artwork bounds so uneven blank margins in the
+          # source image do not make the icon look optically off-center.
+          from PIL import ImageChops
+          background = Image.new("RGB", source.size, (255, 255, 255))
+          difference = ImageChops.difference(source, background).convert("L")
+          mask = difference.point(lambda value: 255 if value > 24 else 0)
+          bounds = mask.getbbox()
+          if bounds:
+              source = source.crop(bounds)
           canvas = Image.new("RGB", (1024, 1024), "white")
-          # Keep the artwork inside the iOS rounded-square safe area.
-          # The previous full-bleed fit made the logo touch the icon edges.
-          artwork_limit = 840
+          # Keep the complete artwork within the iOS rounded-square safe area.
+          artwork_limit = 800
           scale = min(artwork_limit / source.width, artwork_limit / source.height)
           size = (round(source.width * scale), round(source.height * scale))
           source = source.resize(size, Image.Resampling.LANCZOS)
-          canvas.paste(source, ((1024 - size[0]) // 2, (1024 - size[1]) // 2))
+          x = (1024 - size[0]) // 2
+          y = (1024 - size[1]) // 2
+          canvas.paste(source, (x, y))
           canvas.save("Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png", "PNG", optimize=True)
           contents = {
               "images": [{"filename": "AppIcon.png", "idiom": "universal", "platform": "ios", "size": "1024x1024"}],
