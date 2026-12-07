@@ -31,7 +31,10 @@ jobs:
           import json
           source = Image.open("/tmp/AppIcon-source.jpg").convert("RGB")
           canvas = Image.new("RGB", (1024, 1024), "white")
-          scale = min(1024 / source.width, 1024 / source.height)
+          # Keep the artwork inside the iOS rounded-square safe area.
+          # The previous full-bleed fit made the logo touch the icon edges.
+          artwork_limit = 840
+          scale = min(artwork_limit / source.width, artwork_limit / source.height)
           size = (round(source.width * scale), round(source.height * scale))
           source = source.resize(size, Image.Resampling.LANCZOS)
           canvas.paste(source, ((1024 - size[0]) // 2, (1024 - size[1]) // 2))
