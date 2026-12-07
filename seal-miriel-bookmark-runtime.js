@@ -1,4 +1,4 @@
-const hostedNpcArchiveUrlUrl = 'https://cdn.jsdelivr.net/gh/ec7539518yz/seal-miriel-zh-tw@b21250da5f5efc615e9bb9d4a53f4cc33dea7c62/seal-miriel-npc-archive.txt';
+const hostedNpcArchiveUrl = 'https://cdn.jsdelivr.net/gh/ec7539518yz/seal-miriel-zh-tw@b21250da5f5efc615e9bb9d4a53f4cc33dea7c62/seal-miriel-npc-archive.txt';
 async function runLocalization() {
     'use strict';
 
