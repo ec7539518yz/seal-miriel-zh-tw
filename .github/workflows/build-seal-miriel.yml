@@ -24,8 +24,9 @@ jobs:
         run: |
           mkdir -p Resources/Assets.xcassets/AppIcon.appiconset
           base64 -D -i Resources/AppIcon-source.jpg.b64 -o /tmp/AppIcon-source.jpg
-          python3 -m pip install --user pillow
-          python3 - <<'PY'
+          python3 -m venv .venv
+          .venv/bin/pip install pillow
+           .venv/bin/python - <<'PY'
           from PIL import Image
           import json
           source = Image.open("/tmp/AppIcon-source.jpg").convert("RGB")
