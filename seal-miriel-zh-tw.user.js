@@ -4,7 +4,8 @@
 // @namespace    https://github.com/ec7539518yz/seal-miriel-zh-tw
 // @version      1.0.1
 // @description  自動載入 Seal Miriel 繁體中文 Runtime
-// @match        https://seal-miriel.my.id/*
+// @match        https://seal-miriel.my.id/play*
+// @match        https://seal-miriel.my.id/login*
 // @run-at       document-idle
 // @inject-into  page
 // @grant        none
