@@ -25,7 +25,7 @@ struct GameWebView: UIViewRepresentable {
           if (route !== '/play' && route !== '/login') return;
 
           const key = 'playinnow-seal-miriel-zh-tw';
-          const runtimeURL = 'https://cdn.jsdelivr.net/gh/ec7539518yz/seal-miriel-zh-tw@main/seal-miriel-bookmark-runtime.js';
+          const runtimeURL = 'https://cdn.jsdelivr.net/gh/ec7539518yz/seal-miriel-zh-tw@eec8f89165fd46467c8674af7e9a400c8d16bf3b/seal-miriel-bookmark-runtime.js';
 
           try { sessionStorage.setItem(key, '1'); }
           catch (e) { console.error('[Seal 繁中] sessionStorage 失敗', e); return; }
