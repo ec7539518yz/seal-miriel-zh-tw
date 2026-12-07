@@ -691,7 +691,8 @@ async function runLocalization() {
     };
     const npcDialogueKey = (source) => source.trim().replace(/\s+/g, ' ').toLowerCase();
     const escapePattern = (source) => source.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    if (gamePage) {
+    async function loadNpcDialogueArchive() {
+        if (!gamePage) return;
         try {
             const parts = hostedNpcArchive ? [hostedNpcArchive] :
                 JSON.parse(localStorage.getItem('seal-miriel-npc-zh-TW') ?? '[]');
@@ -1435,6 +1436,19 @@ async function runLocalization() {
         characterData: true,
         attributes: true,
         attributeFilter: [...attributes, 'style'],
+    });
+
+    // Defer the large NPC dialogue archive until the game has had time to become interactive.
+    const scheduleNpcArchive = (callback) => {
+        if (typeof requestIdleCallback === 'function') requestIdleCallback(callback, { timeout: 10000 });
+        else setTimeout(callback, 5000);
+    };
+    scheduleNpcArchive(() => {
+        loadNpcDialogueArchive().then(() => {
+            if (!settings.enabled) return;
+            document.querySelectorAll('.ont-opt, .ont-text, .mnd-text, .mnd-option-label')
+                .forEach((node) => translateTree(node));
+        });
     });
 }
 
