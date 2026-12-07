@@ -25,7 +25,7 @@ struct GameWebView: UIViewRepresentable {
           if (route !== '/play' && route !== '/login') return;
 
           const key = 'playinnow-seal-miriel-zh-tw';
-          const runtimeURL = 'https://cdn.jsdelivr.net/gh/ec7539518yz/seal-miriel-zh-tw@eec8f89165fd46467c8674af7e9a400c8d16bf3b/seal-miriel-bookmark-runtime.js';
+          const runtimeURL = 'https://cdn.jsdelivr.net/gh/ec7539518yz/seal-miriel-zh-tw@a0aca559fb916a5348756e9c6b9375ac3cf51840/seal-miriel-bookmark-runtime.js';
 
           try { sessionStorage.setItem(key, '1'); }
           catch (e) { console.error('[Seal 繁中] sessionStorage 失敗', e); return; }
@@ -46,12 +46,16 @@ struct GameWebView: UIViewRepresentable {
           const start = () => {
             if (window.__sealMirielNativeRuntimeStarted) return;
             window.__sealMirielNativeRuntimeStarted = true;
+            window.__sealPerfSend?.('runtime-import-start');
             import(runtimeURL)
               .then(mod => {
                 if (typeof mod.default !== 'function') throw new Error('找不到 Runtime 啟動函式');
                 return mod.default();
               })
-              .then(() => console.log('[Seal 繁中] Runtime 已啟動'))
+              .then(() => {
+                window.__sealPerfSend?.('runtime-import-ready');
+                console.log('[Seal 繁中] Runtime 已啟動');
+              })
               .catch(err => {
                 window.__sealMirielNativeRuntimeStarted = false;
                 console.error('[Seal 繁中] Runtime 載入失敗', err);
