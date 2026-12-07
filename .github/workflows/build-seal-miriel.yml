@@ -20,6 +20,29 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Generate App Icon asset catalog
+        run: |
+          mkdir -p Resources/Assets.xcassets/AppIcon.appiconset
+          base64 -D -i Resources/AppIcon-source.jpg.b64 -o /tmp/AppIcon-source.jpg
+          python3 -m pip install --user pillow
+          python3 - <<'PY'
+          from PIL import Image
+          import json
+          source = Image.open("/tmp/AppIcon-source.jpg").convert("RGB")
+          canvas = Image.new("RGB", (1024, 1024), "white")
+          scale = min(1024 / source.width, 1024 / source.height)
+          size = (round(source.width * scale), round(source.height * scale))
+          source = source.resize(size, Image.Resampling.LANCZOS)
+          canvas.paste(source, ((1024 - size[0]) // 2, (1024 - size[1]) // 2))
+          canvas.save("Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png", "PNG", optimize=True)
+          contents = {
+              "images": [{"filename": "AppIcon.png", "idiom": "universal", "platform": "ios", "size": "1024x1024"}],
+              "info": {"author": "xcode", "version": 1}
+          }
+          with open("Resources/Assets.xcassets/AppIcon.appiconset/Contents.json", "w") as f:
+              json.dump(contents, f, ensure_ascii=False, indent=2)
+          PY
+
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode.app
 
